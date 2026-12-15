@@ -259,6 +259,8 @@ const server = http.createServer(async (req, res) => {
           needFull: false,
           updatedAt: nowMs()
         },
+        morphRev: 0,
+        morphStates: new Map(), // userId -> { rev, action, userId, userName, morphData, updatedAt }
         events: [],
         nextEventId: 1,
         updatedAt: nowMs()
@@ -467,6 +469,39 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     }
 
+    // 11C. Live Player Morph / Reset Morph Sync (POST to broadcast, GET to fetch partner's morph)
+    if (req.method === "POST" && path === "/api/room/morph") {
+      const body = await readJsonBody(req);
+      const rm = rooms.get(String(body.roomId || ""));
+      if (!rm) return sendJson(res, 404, { ok: false, error: "Sala não encontrada" });
+      const userId = String(body.userId || "");
+      const action = body.action === "reset" ? "reset" : "apply";
+      rm.morphRev = (rm.morphRev || 0) + 1;
+      rm.morphStates.set(userId, {
+        rev: rm.morphRev,
+        action,
+        userId,
+        userName: String(body.userName || "Parceiro"),
+        morphData: action === "apply" ? (body.morphData || null) : null,
+        updatedAt: nowMs()
+      });
+      rm.updatedAt = nowMs();
+      return sendJson(res, 200, { ok: true, morphRev: rm.morphRev });
+    }
+
+    if (req.method === "GET" && path === "/api/room/morph") {
+      const rm = rooms.get(String(parsedUrl.searchParams.get("roomId") || ""));
+      if (!rm) return sendJson(res, 404, { ok: false, error: "Sala não encontrada" });
+      const myUserId = String(parsedUrl.searchParams.get("userId") || "");
+      let latest = null;
+      for (const [uid, st] of rm.morphStates.entries()) {
+        if (uid !== myUserId) {
+          if (!latest || st.rev > latest.rev) latest = st;
+        }
+      }
+      return sendJson(res, 200, { ok: true, morphRev: rm.morphRev || 0, morph: latest });
+    }
+
     // 12. Real-time Playback Control Event
     if (req.method === "POST" && path === "/api/room/control") {
       const body = await readJsonBody(req);
@@ -512,6 +547,7 @@ const server = http.createServer(async (req, res) => {
         sceneHash: rm.sceneHash,
         sceneLabel: rm.sceneLabel,
         syncStatus: rm.syncState || null,
+        morphRev: rm.morphRev || 0,
         latestEventId: rm.nextEventId - 1,
         events: newEvents
       });
