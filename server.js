@@ -102,8 +102,15 @@ const server = http.createServer(async (req, res) => {
   const path = parsedUrl.pathname;
 
   try {
-    // 1. Health check
-    if (req.method === "GET" && (path === "/" || path === "/health")) {
+    // 1. Health check (GET e HEAD — compatível com UptimeRobot e cron-job.org)
+    if ((req.method === "GET" || req.method === "HEAD") && (path === "/" || path === "/health")) {
+      if (req.method === "HEAD") {
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Access-Control-Allow-Origin": "*"
+        });
+        return res.end();
+      }
       return sendJson(res, 200, {
         ok: true,
         service: "Blockbuster Studio Pro Multiplayer Relay (v26 Delta Sync)",
