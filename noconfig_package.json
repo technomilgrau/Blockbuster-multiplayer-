@@ -1,0 +1,15 @@
+{
+  "name": "blockbuster-studio-pro-multiplayer",
+  "version": "1.0.0",
+  "description": "Backend multiplayer cooperativo (NoConfig) para Blockbuster Studio Pro v4.10",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
